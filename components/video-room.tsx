@@ -132,6 +132,8 @@ export default function VideoRoom() {
   const pollingRef = useRef(false);
   const mountedRef = useRef(false);
   const operationRef = useRef(0);
+  const autoRestartRef = useRef(false);
+  const restartRef = useRef<() => Promise<void>>(async () => {});
 
   const [mediaState, setMediaState] = useState<MediaState>("requesting");
 
@@ -315,11 +317,8 @@ export default function VideoRoom() {
             return;
           }
 
-          void disconnectRoom();
-
-          setMatchStatus("idle");
-          setMessages([]);
-          setError("The stranger disconnected.");
+          // Like ome.tv, quietly move on to the next stranger.
+          void restartRef.current();
         });
 
         room.on(RoomEvent.Disconnected, () => {
@@ -436,8 +435,7 @@ export default function VideoRoom() {
           if (state.status === "ended") {
             pollingRef.current = false;
 
-            setMatchStatus("idle");
-            setError("The stranger has disconnected.");
+            void restartRef.current();
 
             return;
           }
@@ -578,36 +576,103 @@ export default function VideoRoom() {
   // Next stranger
   // -----------------------------------------
 
-  const handleNext = useCallback(async () => {
-    ++operationRef.current;
+  const startNewMatch = useCallback(async () => {
+    const operationId = ++operationRef.current;
 
     pollingRef.current = false;
 
     setError("");
     setMessages([]);
     setMessageInput("");
-    setMatchStatus("idle");
+    setMatchStatus("searching");
 
     await disconnectRoom();
 
+    if (!mountedRef.current || operationRef.current !== operationId) {
+      return;
+    }
+
     try {
-      const response = await fetch("/api/match/stop", {
+      const stopResponse = await fetch("/api/match/stop", {
         method: "POST",
         credentials: "same-origin",
       });
 
-      if (!response.ok) {
+      if (!stopResponse.ok) {
         throw new Error("Could not leave the previous match.");
       }
+
+      const response = await fetch("/api/match/start", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          country,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Could not start matching.");
+      }
+
+      const state = (await response.json()) as MatchResponse;
+
+      if (!mountedRef.current || operationRef.current !== operationId) {
+        return;
+      }
+
+      if (state.status === "matched") {
+        await connectToMatch(operationId);
+        return;
+      }
+
+      if (state.status === "ended" || state.status === "idle") {
+        setMatchStatus("idle");
+        return;
+      }
+
+      await pollMatchStatus(operationId);
     } catch (error) {
       console.error("Next match error:", error);
 
-      setError("Could not leave the previous match.");
+      if (!mountedRef.current || operationRef.current !== operationId) {
+        return;
+      }
+
+      pollingRef.current = false;
+      setMatchStatus("idle");
+
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Unable to find another stranger.",
+      );
+    }
+  }, [country, connectToMatch, disconnectRoom, pollMatchStatus]);
+
+  const restartMatching = useCallback(async () => {
+    if (autoRestartRef.current) {
       return;
     }
 
-    await startMatching();
-  }, [disconnectRoom, startMatching]);
+    autoRestartRef.current = true;
+
+    try {
+      await startNewMatch();
+    } finally {
+      autoRestartRef.current = false;
+    }
+  }, [startNewMatch]);
+
+  useEffect(() => {
+    restartRef.current = restartMatching;
+  }, [restartMatching]);
+
+  const handleNext = useCallback(async () => {
+    await startNewMatch();
+  }, [startNewMatch]);
 
   // -----------------------------------------
   // Chat
