@@ -1,7 +1,19 @@
 import LoginForm from "@/components/forms/login";
-import React from "react";
+import { auth } from "@/lib/auth";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 
-const LogInPage = () => {
+export const instant = false;
+
+const LogInPage = async () => {
+  const session = await auth.api.getSession({
+    headers: await headers(),
+  });
+
+  if (session) {
+    redirect("/");
+  }
+
   return (
     <div className="w-full">
       <LoginForm />

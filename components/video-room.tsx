@@ -209,7 +209,8 @@ export default function VideoRoom() {
 
     if (room) {
       try {
-        await room.disconnect();
+        // Disconnect without stopping local camera/microphone tracks.
+        await room.disconnect(false);
       } catch (error) {
         console.error("Room disconnect error:", error);
       }
@@ -250,6 +251,9 @@ export default function VideoRoom() {
         const room = new Room({
           adaptiveStream: true,
           dynacast: true,
+
+          // Keep camera and microphone tracks alive after unpublishing.
+          stopLocalTrackOnUnpublish: false,
         });
 
         roomRef.current = room;
