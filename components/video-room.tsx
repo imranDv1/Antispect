@@ -1,6 +1,8 @@
 "use client";
 
 import AccountMenu from "@/components/account-menu";
+import CountryFlag from "@/components/country-flag";
+import CountrySelect from "@/components/country-select";
 import GradientASCII from "@/components/GradientASCII";
 import { Button } from "@/components/ui/button";
 import { Room, RoomEvent, Track, type RemoteTrack } from "livekit-client";
@@ -14,6 +16,11 @@ type ChatMessage = {
   id: string;
   sender: "you" | "stranger";
   text: string;
+};
+
+type PartnerProfile = {
+  name: string;
+  countryCode: string | null;
 };
 
 type MatchResponse =
@@ -36,37 +43,6 @@ type MatchResponse =
   | {
       status: "idle";
     };
-
-const COUNTRIES = [
-  { code: "ANY", label: "Any country" },
-  { code: "US", label: "United States" },
-  { code: "GB", label: "United Kingdom" },
-  { code: "CA", label: "Canada" },
-  { code: "AU", label: "Australia" },
-  { code: "DE", label: "Germany" },
-  { code: "FR", label: "France" },
-  { code: "ES", label: "Spain" },
-  { code: "IT", label: "Italy" },
-  { code: "NL", label: "Netherlands" },
-  { code: "SE", label: "Sweden" },
-  { code: "NO", label: "Norway" },
-  { code: "DK", label: "Denmark" },
-  { code: "FI", label: "Finland" },
-  { code: "PL", label: "Poland" },
-  { code: "BR", label: "Brazil" },
-  { code: "MX", label: "Mexico" },
-  { code: "AR", label: "Argentina" },
-  { code: "IN", label: "India" },
-  { code: "JP", label: "Japan" },
-  { code: "KR", label: "South Korea" },
-  { code: "SG", label: "Singapore" },
-  { code: "PH", label: "Philippines" },
-  { code: "ID", label: "Indonesia" },
-  { code: "NG", label: "Nigeria" },
-  { code: "ZA", label: "South Africa" },
-  { code: "AE", label: "United Arab Emirates" },
-  { code: "TR", label: "Turkey" },
-];
 
 function CameraIcon({ className = "size-5" }: { className?: string }) {
   return (
@@ -138,6 +114,8 @@ export default function VideoRoom() {
   const [mediaState, setMediaState] = useState<MediaState>("requesting");
 
   const [matchStatus, setMatchStatus] = useState<MatchStatus>("idle");
+
+  const [partner, setPartner] = useState<PartnerProfile | null>(null);
 
   const [country, setCountry] = useState("ANY");
 
@@ -219,6 +197,7 @@ export default function VideoRoom() {
     }
 
     remoteContainerRef.current?.replaceChildren();
+    setPartner(null);
   }, []);
 
   const connectToMatch = useCallback(
@@ -249,6 +228,19 @@ export default function VideoRoom() {
         if (!mountedRef.current || operationRef.current !== operationId) {
           return;
         }
+
+        const remoteProfile = data.partner as PartnerProfile | undefined;
+
+        setPartner({
+          name:
+            typeof remoteProfile?.name === "string" && remoteProfile.name.trim()
+              ? remoteProfile.name
+              : "Stranger",
+          countryCode:
+            typeof remoteProfile?.countryCode === "string"
+              ? remoteProfile.countryCode
+              : null,
+        });
 
         const room = new Room({
           adaptiveStream: true,
@@ -329,6 +321,7 @@ export default function VideoRoom() {
           roomRef.current = null;
           remoteContainerRef.current?.replaceChildren();
 
+          setPartner(null);
           setMatchStatus("idle");
           setMessages([]);
         });
@@ -489,6 +482,7 @@ export default function VideoRoom() {
     setError("");
     setMessages([]);
     setMessageInput("");
+    setPartner(null);
     setMatchStatus("searching");
 
     try {
@@ -887,8 +881,16 @@ export default function VideoRoom() {
             />
 
             <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between p-3">
-              <span className="text-xs font-medium text-white/90">
-                Stranger
+              <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-white/90">
+                <CountryFlag
+                  code={partner?.countryCode}
+                  className="size-5"
+                  width={80}
+                />
+
+                <span className="max-w-32 truncate">
+                  {partner?.name ?? "Stranger"}
+                </span>
               </span>
 
               <span className="flex items-center gap-1.5 text-[0.625rem] text-white/60">
@@ -945,44 +947,11 @@ export default function VideoRoom() {
               </Button>
             </div>
 
-            <div className="relative w-24 sm:w-32">
-              <label htmlFor="country" className="sr-only">
-                Country
-              </label>
-
-              <select
-                id="country"
-                value={country}
-                disabled={matchStatus !== "idle"}
-                onChange={(event) => {
-                  setCountry(event.target.value);
-                }}
-                className="h-9 w-full appearance-none rounded-none border border-white/15 bg-white/5 py-0 pl-2.5 pr-7 text-[0.6875rem] font-medium text-white outline-none focus:border-[#9ae600]/60 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {COUNTRIES.map((item) => (
-                  <option
-                    key={item.code}
-                    value={item.code}
-                    className="bg-neutral-900"
-                  >
-                    {item.label}
-                  </option>
-                ))}
-              </select>
-
-              <svg
-                className="pointer-events-none absolute right-2 top-1/2 size-3 -translate-y-1/2 text-white/50"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="m6 9 6 6 6-6" />
-              </svg>
-            </div>
+            <CountrySelect
+              value={country}
+              onChange={setCountry}
+              disabled={matchStatus !== "idle"}
+            />
           </div>
 
           {/* Error */}
@@ -1048,12 +1017,21 @@ export default function VideoRoom() {
               {messages.map((message) => (
                 <div key={message.id}>
                   <div className="mb-1 flex items-center gap-2">
-                    <span className="flex size-5 items-center justify-center rounded-full bg-[#9ae600]/15 text-[0.625rem] font-bold text-[#9ae600]">
-                      {message.sender === "you" ? "Y" : "S"}
-                    </span>
+                    {message.sender === "stranger" ? (
+                      <CountryFlag
+                        code={partner?.countryCode}
+                        className="size-5"
+                      />
+                    ) : (
+                      <span className="flex size-5 items-center justify-center rounded-full bg-[#9ae600]/15 text-[0.625rem] font-bold text-[#9ae600]">
+                        Y
+                      </span>
+                    )}
 
                     <span className="text-[0.6875rem] font-semibold text-white/80">
-                      {message.sender === "you" ? "You" : "Stranger"}
+                      {message.sender === "you"
+                        ? "You"
+                        : (partner?.name ?? "Stranger")}
                     </span>
                   </div>
 

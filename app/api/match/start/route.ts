@@ -1,37 +1,10 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { COUNTRIES } from "@/lib/countries";
+import { rememberUserLocation } from "@/lib/location";
 import { startMatching } from "@/lib/matchmaking";
 
-const ALLOWED_COUNTRIES = new Set([
-  "ANY",
-  "US",
-  "GB",
-  "CA",
-  "AU",
-  "DE",
-  "FR",
-  "ES",
-  "IT",
-  "NL",
-  "SE",
-  "NO",
-  "DK",
-  "FI",
-  "PL",
-  "BR",
-  "MX",
-  "AR",
-  "IN",
-  "JP",
-  "KR",
-  "SG",
-  "PH",
-  "ID",
-  "NG",
-  "ZA",
-  "AE",
-  "TR",
-]);
+const ALLOWED_COUNTRIES = new Set(["ANY", ...COUNTRIES.map((item) => item.code)]);
 
 export async function POST(request: Request) {
   try {
@@ -49,6 +22,9 @@ export async function POST(request: Request) {
     if (typeof country !== "string" || !ALLOWED_COUNTRIES.has(country)) {
       return NextResponse.json({ error: "Invalid country" }, { status: 400 });
     }
+
+    // Remember where the user is connecting from so their partner can see it.
+    await rememberUserLocation(session.user.id, request);
 
     const state = await startMatching(session.user.id, country);
 
