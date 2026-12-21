@@ -1,0 +1,164 @@
+"use client";
+
+import GradientASCII from "@/components/GradientASCII";
+import ShapeGrid from "../ShapeGridProps ";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Input } from "../ui/input";
+import { Label } from "../ui/label";
+import { Button } from "../ui/button";
+import { authClient } from "@/lib/auth-client";
+import { useState } from "react";
+
+const VerifyForm = () => {
+  const searchParams = useSearchParams();
+  const [email, setEmail] = useState(searchParams.get("email") ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError(null);
+    setSent(false);
+    setLoading(true);
+
+    const { error } = await authClient.sendVerificationEmail({
+      email,
+      callbackURL: "/login",
+    });
+
+    setLoading(false);
+
+    if (error) {
+      setError(error.message ?? "Could not send the email. Please try again.");
+      return;
+    }
+
+    setSent(true);
+  };
+
+  return (
+    <main className="grid min-h-dvh bg-background lg:grid-cols-2">
+      <section className="sticky top-0 hidden h-dvh p-3 lg:block  z-99">
+        <div className="relative h-full overflow-hidden rounded-md bg-neutral-950">
+          <GradientASCII
+            colors={["#9AE600", "#9AE600", "#9ae600", "#9ae600"]}
+            shape="horizon"
+            characters=" =+xX0S8#@"
+            cellSize={18}
+            density={0.8}
+          />
+
+          <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/70 via-black/15 to-transparent" />
+
+          <div className="absolute inset-x-0 bottom-0 p-8 text-white xl:p-12">
+            <h2 className="max-w-md font-heading text-3xl font-bold leading-[1.15] tracking-[-0.03em] xl:text-4xl">
+              Stay close to the people who matter.
+            </h2>
+
+            <p className="mt-3 max-w-md text-sm leading-6 text-white/80 xl:text-base">
+              Fast, simple, and private messaging for you, your friends, and
+              your community.
+            </p>
+          </div>
+        </div>
+      </section>
+      <section className="flex min-h-dvh justify-center px-4 py-6 sm:px-8 lg:h-dvh lg:overflow-y-auto lg:px-10 xl:px-14">
+        <div className="absolute inset-0 z-0 opacity-20">
+          <ShapeGrid
+            shape="square"
+            direction="diagonal"
+            lineColor="#000000"
+            hoverColor="#9ae600"
+            hoverFillColor="red"
+            fillOpacity={0.15}
+            cellSize={40}
+            speed={0.5}
+            tiltX={0}
+            tiltY={0}
+            rainbow={false}
+            lineWidth={1}
+            radius={1.5}
+            trail={0.6}
+            glow={0.35}
+            twinkle={0}
+            fade={1}
+            clickCascade
+            intro
+          />
+        </div>
+        <div className="my-auto w-full max-w-md relative isolate overflow-hidden">
+          <div className="relative z-10">
+            <header className="mb-5 space-y-1.5">
+              <h1 className="font-heading text-2xl font-bold tracking-[-0.03em] sm:text-3xl">
+                Verify your email
+              </h1>
+
+              <p className="text-sm leading-6 text-muted-foreground">
+                Check your inbox for the verification link. Need a new one?
+                Enter your email below.
+              </p>
+            </header>
+            <form className="space-y-5" onSubmit={handleSubmit}>
+              <div className="space-y-2">
+                <Label
+                  htmlFor="email"
+                  className="text-sm leading-none font-medium text-foreground"
+                >
+                  Email
+                </Label>
+
+                <Input
+                  id="email"
+                  name="email"
+                  type="email"
+                  placeholder="you@example.com"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="h-11 px-3.5 text-[0.9375rem] leading-6"
+                />
+              </div>
+
+              {sent ? (
+                <p className="text-sm text-green-500" role="status">
+                  Verification email sent. Check your inbox.
+                </p>
+              ) : null}
+
+              {error ? (
+                <p className="text-sm text-red-500" role="alert">
+                  {error}
+                </p>
+              ) : null}
+
+              <div className="bg-green-900 p-0.5">
+                <Button
+                  type="submit"
+                  disabled={loading}
+                  className="h-10 w-full font-semibold border-2 border-green-400 border-b-0 border-r-0 border-l-0"
+                >
+                  {loading ? "Sending..." : "Resend verification email"}
+                </Button>
+              </div>
+            </form>
+            <div className="mt-3 flex items-center justify-center gap-2 w-full">
+              <p className="text-sm text-muted-foreground">
+                Already verified?
+              </p>
+              <Link href="/login" className="text-sm hover:underline">
+                Sign in
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+};
+
+export default VerifyForm;
