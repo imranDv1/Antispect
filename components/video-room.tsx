@@ -748,6 +748,35 @@ export default function VideoRoom() {
   const isConnected = matchStatus === "connected";
   const isBusy = isSearching || isConnecting;
 
+  // onlibe status
+  const [onlineCount, setOnlineCount] = useState(0);
+  useEffect(() => {
+    const sendHeartbeat = () =>
+      fetch("/api/presence/heartbeat", {
+        method: "POST",
+      });
+
+    const fetchCount = async () => {
+      const res = await fetch("/api/presence/count");
+      if (!res.ok) return;
+
+      const data = await res.json();
+      setOnlineCount(data.count);
+    };
+
+    void sendHeartbeat();
+    void fetchCount();
+
+    const heartbeatInterval = setInterval(sendHeartbeat, 20_000);
+
+    const countInterval = setInterval(fetchCount, 20_000);
+
+    return () => {
+      clearInterval(heartbeatInterval);
+      clearInterval(countInterval);
+    };
+  }, []);
+
   return (
     <main className="flex h-dvh flex-col overflow-hidden bg-neutral-950 text-white">
       {/* Navbar */}
@@ -764,7 +793,22 @@ export default function VideoRoom() {
           </span>
         </div>
 
-        <AccountMenu />
+        <div className="flex items-center gap-3">
+          <div className="inline-flex items-center gap-2.5  px-3.5 py-2">
+            <span className="relative flex size-2.5">
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#9ae600] opacity-50" />
+              <span className="relative inline-flex size-2.5 rounded-full bg-[#9ae600]" />
+            </span>
+
+            <span className="text-sm font-medium text-white tabular-nums">
+              {onlineCount.toLocaleString()}
+            </span>
+
+            <span className="text-sm text-zinc-400">online</span>
+          </div>
+
+          <AccountMenu />
+        </div>
       </header>
 
       <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_22rem]">

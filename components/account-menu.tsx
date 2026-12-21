@@ -119,7 +119,7 @@ export default function AccountMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Account menu"
-        className="flex items-center gap-2 rounded-none border border-white/10 bg-white/5 py-1.5 pl-1.5 pr-2 text-left transition hover:border-white/20 hover:bg-white/10 focus-visible:border-[#9ae600]/60 focus-visible:outline-none"
+        className="flex items-center gap-2 rounded-none  py-1.5 pl-1.5 pr-2 text-left transition hover:border-white/20 hover:bg-white/10 focus-visible:border-[#9ae600]/60 focus-visible:outline-none"
       >
         {avatar ? (
           // eslint-disable-next-line @next/next/no-img-element
