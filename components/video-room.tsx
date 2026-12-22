@@ -923,7 +923,7 @@ export default function VideoRoom() {
             />
 
             <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between p-3">
-              <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-white/90">
+              <span className="flex min-w-0 items-center gap-1.5 rounded-sm bg-black/35 px-2 py-1 text-xs font-medium text-white/90 backdrop-blur-sm">
                 <CountryFlag
                   code={partner?.countryCode}
                   className="size-5"
@@ -935,7 +935,7 @@ export default function VideoRoom() {
                 </span>
               </span>
 
-              <span className="flex items-center gap-1.5 text-[0.625rem] text-white/60">
+              <span className="flex items-center gap-1.5 rounded-sm bg-black/35 px-2 py-1 text-[0.625rem] text-white/70 backdrop-blur-sm">
                 <span
                   className={`size-1.5 rounded-full ${
                     isConnected
@@ -954,6 +954,17 @@ export default function VideoRoom() {
                       ? "Connecting"
                       : "Idle"}
               </span>
+            </div>
+
+            <div className="pointer-events-none absolute bottom-3 right-3 flex items-center gap-1.5 rounded-sm bg-black/35 px-2 py-1 text-[0.625rem] font-medium text-white/80 backdrop-blur-sm">
+              <Image
+                src="/logo.png"
+                alt="Antispect logo"
+                width={40}
+                height={40}
+                className="size-3.5"
+              />
+              <span>antispect.com</span>
             </div>
           </div>
         </section>
@@ -1057,7 +1068,7 @@ export default function VideoRoom() {
 
               {messages.map((message) => (
                 <div key={message.id}>
-                  <div className="mb-1 flex items-center gap-2 mt-3">
+                  <div className="mb-1 flex items-center gap-2 ">
                     {message.sender === "stranger" ? (
                       <CountryFlag
                         code={partner?.countryCode}
@@ -1076,7 +1087,7 @@ export default function VideoRoom() {
                     </span>
                   </div>
 
-                  <div className="rounded-sm border border-white/10 bg-white/5 px-3 py-2 text-xs leading-5 text-white/70">
+                  <div className="rounded-sm border border-white/10 bg-white/5 px-3 py-2 text-xs leading-5 text-white/70 mt-3">
                     {message.text}
                   </div>
                 </div>
