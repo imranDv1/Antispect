@@ -783,12 +783,17 @@ export default function VideoRoom() {
       {/* Navbar */}
       <header className="flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-3 sm:px-6">
         <div className="flex items-center gap-2">
-         <Image src='/logo.png' alt='logo' width={100} height={100} className="w-5" />
+          <Image
+            src="/logo.png"
+            alt="logo"
+            width={100}
+            height={100}
+            className="w-5"
+          />
 
           <span className="font-heading text-sm font-bold tracking-[-0.03em] sm:text-base">
             Antispect
           </span>
-
         </div>
 
         <div className="flex items-center gap-3">
@@ -850,8 +855,8 @@ export default function VideoRoom() {
             )}
 
             <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-linear-to-t from-black/70 to-transparent p-3">
-              <span className="text-xs font-medium text-white/90">You</span>
-
+              {/* <span className="text-xs font-medium text-white/90">You</span> */}
+              {/* 
               <span className="flex items-center gap-1.5 text-[0.625rem] text-white/60">
                 <span
                   className={`size-1.5 rounded-full ${
@@ -860,7 +865,7 @@ export default function VideoRoom() {
                 />
 
                 {mediaState === "ready" ? "Camera on" : "Camera off"}
-              </span>
+              </span> */}
             </div>
           </div>
 
@@ -923,19 +928,19 @@ export default function VideoRoom() {
             />
 
             <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between p-3">
-              <span className="flex min-w-0 items-center gap-1.5 rounded-sm bg-black/35 px-2 py-1 text-xs font-medium text-white/90 backdrop-blur-sm">
+              <span className="flex min-w-0 items-center gap-1.5 rounded-sm  px-2 py-1 text-xs font-medium text-white/90 ">
                 <CountryFlag
                   code={partner?.countryCode}
                   className="size-5"
                   width={80}
                 />
 
-                <span className="max-w-32 truncate">
+                {/* <span className="max-w-32 truncate">
                   {partner?.name ?? "Stranger"}
-                </span>
+                </span> */}
               </span>
 
-              <span className="flex items-center gap-1.5 rounded-sm bg-black/35 px-2 py-1 text-[0.625rem] text-white/70 backdrop-blur-sm">
+              {/* <span className="flex items-center gap-1.5 rounded-sm bg-black/35 px-2 py-1 text-[0.625rem] text-white/70 backdrop-blur-sm">
                 <span
                   className={`size-1.5 rounded-full ${
                     isConnected
@@ -953,7 +958,7 @@ export default function VideoRoom() {
                     : isConnecting
                       ? "Connecting"
                       : "Idle"}
-              </span>
+              </span> */}
             </div>
 
             <div className="pointer-events-none absolute bottom-3 right-3 flex items-center gap-1.5 rounded-sm bg-black/35 px-2 py-1 text-[0.625rem] font-medium text-white/80 backdrop-blur-sm">
@@ -1040,8 +1045,13 @@ export default function VideoRoom() {
               {!isConnected && messages.length === 0 && (
                 <div>
                   <div className="mb-1 flex items-center gap-2">
-                         <Image src='/logo.png' alt='logo' width={100} height={100} className="w-5" />
-
+                    <Image
+                      src="/logo.png"
+                      alt="logo"
+                      width={100}
+                      height={100}
+                      className="w-5"
+                    />
 
                     <span className="text-[0.6875rem] font-semibold text-white/80">
                       Antispect
@@ -1081,9 +1091,7 @@ export default function VideoRoom() {
                     )}
 
                     <span className="text-[0.6875rem] font-semibold text-white/80">
-                      {message.sender === "you"
-                        ? "You"
-                        : (partner?.name ?? "Stranger")}
+                      {message.sender === "you" ? "You" : null}
                     </span>
                   </div>
 
