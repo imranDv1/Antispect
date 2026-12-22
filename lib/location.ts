@@ -1,8 +1,3 @@
-import { redis } from "@/lib/redis";
-
-const LOCATION_PREFIX = "antispect:location:";
-const LOCATION_TTL_SECONDS = 60 * 60 * 24 * 7;
-
 function cleanCountryCode(value: string | null | undefined) {
   if (!value) return null;
 
@@ -60,35 +55,12 @@ async function countryFromIp(ip: string) {
   }
 }
 
-export async function getUserCountry(userId: string) {
-  try {
-    return await redis.get<string>(`${LOCATION_PREFIX}${userId}`);
-  } catch (error) {
-    console.error("Location lookup error:", error);
-    return null;
-  }
-}
+export async function detectCountryFromRequest(request: Request) {
+  const fromPlatform = countryFromPlatform(request);
+  if (fromPlatform) return fromPlatform;
 
-export async function rememberUserLocation(userId: string, request: Request) {
-  const cached = await getUserCountry(userId);
-  if (cached) return cached;
+  const ip = ipFromRequest(request);
+  if (!ip) return null;
 
-  const countryCode =
-    countryFromPlatform(request) ??
-    (await (async () => {
-      const ip = ipFromRequest(request);
-      return ip ? countryFromIp(ip) : null;
-    })());
-
-  if (!countryCode) return null;
-
-  try {
-    await redis.set(`${LOCATION_PREFIX}${userId}`, countryCode, {
-      ex: LOCATION_TTL_SECONDS,
-    });
-  } catch (error) {
-    console.error("Location save error:", error);
-  }
-
-  return countryCode;
+  return countryFromIp(ip);
 }

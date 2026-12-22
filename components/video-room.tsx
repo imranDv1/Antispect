@@ -6,6 +6,7 @@ import CountrySelect from "@/components/country-select";
 import GradientASCII from "@/components/GradientASCII";
 import { Button } from "@/components/ui/button";
 import { Room, RoomEvent, Track, type RemoteTrack } from "livekit-client";
+import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 type MediaState = "requesting" | "ready" | "blocked";
@@ -782,15 +783,12 @@ export default function VideoRoom() {
       {/* Navbar */}
       <header className="flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-3 sm:px-6">
         <div className="flex items-center gap-2">
-          <span className="size-2 rounded-full bg-[#9ae600]" />
+         <Image src='/logo.png' alt='logo' width={100} height={100} className="w-5" />
 
           <span className="font-heading text-sm font-bold tracking-[-0.03em] sm:text-base">
             Antispect
           </span>
 
-          <span className="ml-2 hidden text-xs text-white/40 sm:inline">
-            Video chat
-          </span>
         </div>
 
         <div className="flex items-center gap-3">
@@ -1031,9 +1029,8 @@ export default function VideoRoom() {
               {!isConnected && messages.length === 0 && (
                 <div>
                   <div className="mb-1 flex items-center gap-2">
-                    <span className="flex size-5 items-center justify-center rounded-full bg-[#9ae600]/15 text-[0.625rem] font-bold text-[#9ae600]">
-                      A
-                    </span>
+                         <Image src='/logo.png' alt='logo' width={100} height={100} className="w-5" />
+
 
                     <span className="text-[0.6875rem] font-semibold text-white/80">
                       Antispect
@@ -1044,14 +1041,14 @@ export default function VideoRoom() {
                     </span>
                   </div>
 
-                  <div className="rounded-sm border border-white/10 bg-white/5 px-3 py-2 text-xs leading-5 text-white/70">
+                  <div className="rounded-sm border border-white/10 bg-white/5 px-3 py-2 text-xs leading-5 mt-3 text-white/70">
                     <p>
                       By pressing Start, you agree to our rules. Rule violators
                       will be banned. Please keep your face visible in the
                       camera frame.
                     </p>
 
-                    <p className="mt-2 font-semibold text-amber-400">
+                    <p className="mt-2 font-semibold text-primary">
                       Safety Reminder
                     </p>
                   </div>
@@ -1060,7 +1057,7 @@ export default function VideoRoom() {
 
               {messages.map((message) => (
                 <div key={message.id}>
-                  <div className="mb-1 flex items-center gap-2">
+                  <div className="mb-1 flex items-center gap-2 mt-3">
                     {message.sender === "stranger" ? (
                       <CountryFlag
                         code={partner?.countryCode}

@@ -4,7 +4,6 @@ import { eq } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db/db";
 import { user as userTable } from "@/lib/db/schema";
-import { getUserCountry } from "@/lib/location";
 import { getMatchState } from "@/lib/matchmaking";
 
 export async function POST(request: Request) {
@@ -64,7 +63,7 @@ export async function POST(request: Request) {
 
       partner = {
         name: partnerUser?.name?.trim() || "Stranger",
-        countryCode: await getUserCountry(state.partnerId),
+        countryCode: state.partnerCountry ?? null,
       };
     } catch (error) {
       console.error("Partner lookup error:", error);

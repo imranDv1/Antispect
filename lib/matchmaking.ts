@@ -1,22 +1,24 @@
-
 import { redis } from "@/lib/redis";
 
 const STATE_PREFIX = "antispect:match:state:";
-const QUEUE_PREFIX = "antispect:match:queue:";
+const QUEUE_KEY = "antispect:match:queue";
 const STATE_TTL = 120;
 const MATCH_TTL = 300;
 
 export type MatchState =
   | {
       status: "queued";
-      country: string;
+      filterCountry: string;
+      actualCountry: string | null;
       createdAt: number;
     }
   | {
       status: "matched";
       roomName: string;
       partnerId: string;
-      country: string;
+      filterCountry: string;
+      actualCountry: string | null;
+      partnerCountry: string | null;
       createdAt: number;
     }
   | {
@@ -29,10 +31,16 @@ local queueKey = KEYS[1]
 local userStateKey = KEYS[2]
 
 local userId = ARGV[1]
-local country = ARGV[2]
-local roomName = ARGV[3]
-local stateTtl = tonumber(ARGV[4])
-local matchTtl = tonumber(ARGV[5])
+local filterCountry = ARGV[2]
+local actualCountry = ARGV[3]
+local roomName = ARGV[4]
+local stateTtl = tonumber(ARGV[5])
+local matchTtl = tonumber(ARGV[6])
+local now = tonumber(ARGV[7])
+
+if actualCountry == "" then
+  actualCountry = nil
+end
 
 local current = redis.call("GET", userStateKey)
 
@@ -42,6 +50,32 @@ if current then
   if decoded.status == "matched" or decoded.status == "queued" then
     return current
   end
+end
+
+local function normalizeCountry(value)
+  if value == nil or value == "" then
+    return nil
+  end
+  return value
+end
+
+local function isCompatible(waiterFilter, waiterActual, joinerFilter, joinerActual)
+  local waiterAcceptsJoiner
+  local joinerAcceptsWaiter
+
+  if waiterFilter == "ANY" then
+    waiterAcceptsJoiner = true
+  else
+    waiterAcceptsJoiner = (joinerActual ~= nil and waiterFilter == joinerActual)
+  end
+
+  if joinerFilter == "ANY" then
+    joinerAcceptsWaiter = true
+  else
+    joinerAcceptsWaiter = (waiterActual ~= nil and joinerFilter == waiterActual)
+  end
+
+  return waiterAcceptsJoiner and joinerAcceptsWaiter
 end
 
 for i = 1, 50 do
@@ -57,15 +91,17 @@ for i = 1, 50 do
 
     if candidateRaw then
       local candidate = cjson.decode(candidateRaw)
+      local candidateFilter = candidate.filterCountry or candidate.country or "ANY"
+      local candidateActual = normalizeCountry(candidate.actualCountry)
 
-      if candidate.status == "queued" and candidate.country == country then
-        local now = tonumber(ARGV[6])
-
+      if candidate.status == "queued" and isCompatible(candidateFilter, candidateActual, filterCountry, actualCountry) then
         local userState = {
           status = "matched",
           roomName = roomName,
           partnerId = candidateId,
-          country = country,
+          filterCountry = filterCountry,
+          actualCountry = actualCountry,
+          partnerCountry = candidateActual,
           createdAt = now
         }
 
@@ -73,7 +109,9 @@ for i = 1, 50 do
           status = "matched",
           roomName = roomName,
           partnerId = userId,
-          country = country,
+          filterCountry = candidateFilter,
+          actualCountry = candidateActual,
+          partnerCountry = actualCountry,
           createdAt = now
         }
 
@@ -88,8 +126,9 @@ end
 
 local waitingState = {
   status = "queued",
-  country = country,
-  createdAt = tonumber(ARGV[6])
+  filterCountry = filterCountry,
+  actualCountry = actualCountry,
+  createdAt = now
 }
 
 redis.call("SET", userStateKey, cjson.encode(waitingState), "EX", stateTtl)
@@ -100,6 +139,7 @@ return cjson.encode(waitingState)
 
 const STOP_SCRIPT = `
 local userStateKey = KEYS[1]
+local queueKey = KEYS[2]
 local raw = redis.call("GET", userStateKey)
 
 if not raw then
@@ -109,8 +149,12 @@ end
 local state = cjson.decode(raw)
 
 if state.status == "queued" then
-  local queueKey = "${QUEUE_PREFIX}" .. state.country
   redis.call("LREM", queueKey, 0, ARGV[1])
+
+  -- Clean up legacy per-country queue entries if present.
+  if state.country then
+    redis.call("LREM", "antispect:match:queue:" .. state.country, 0, ARGV[1])
+  end
 elseif state.status == "matched" then
   local partnerKey = "${STATE_PREFIX}" .. state.partnerId
   local partnerRaw = redis.call("GET", partnerKey)
@@ -134,18 +178,18 @@ redis.call("DEL", userStateKey)
 return "stopped"
 `;
 
-
-
-export async function startMatching(userId: string, country: string) {
+export async function startMatching(
+  userId: string,
+  filterCountry: string,
+  actualCountry: string | null,
+) {
   const result = await redis.eval(
     START_SCRIPT,
-    [
-      `${QUEUE_PREFIX}${country}`,
-      `${STATE_PREFIX}${userId}`,
-    ],
+    [QUEUE_KEY, `${STATE_PREFIX}${userId}`],
     [
       userId,
-      country,
+      filterCountry,
+      actualCountry ?? "",
       crypto.randomUUID(),
       STATE_TTL,
       MATCH_TTL,
@@ -153,13 +197,12 @@ export async function startMatching(userId: string, country: string) {
     ],
   );
 
-  return (
-    typeof result === "string"
-      ? JSON.parse(result)
-      : result
+  const state = (
+    typeof result === "string" ? JSON.parse(result) : result
   ) as MatchState;
-}
 
+  return normalizeState(state);
+}
 
 export async function getMatchState(userId: string) {
   const key = `${STATE_PREFIX}${userId}`;
@@ -167,27 +210,52 @@ export async function getMatchState(userId: string) {
 
   if (!state) return null;
 
+  const normalized = normalizeState(state);
+
   // Refresh the state while the user is actively checking.
-  if (state.status === "queued") {
+  if (normalized.status === "queued") {
     await redis.expire(key, STATE_TTL);
   }
 
-  if (state.status === "matched") {
+  if (normalized.status === "matched") {
     await redis.expire(key, MATCH_TTL);
-    await redis.expire(`${STATE_PREFIX}${state.partnerId}`, MATCH_TTL);
+    await redis.expire(`${STATE_PREFIX}${normalized.partnerId}`, MATCH_TTL);
+  }
+
+  return normalized;
+}
+
+export async function stopMatching(userId: string) {
+  return redis.eval(STOP_SCRIPT, [`${STATE_PREFIX}${userId}`, QUEUE_KEY], [
+    userId,
+    Date.now(),
+  ]);
+}
+
+function normalizeState(state: MatchState): MatchState {
+  if (state.status === "queued") {
+    return {
+      ...state,
+      actualCountry:
+        typeof state.actualCountry === "string" && state.actualCountry !== ""
+          ? state.actualCountry
+          : null,
+    };
+  }
+
+  if (state.status === "matched") {
+    return {
+      ...state,
+      actualCountry:
+        typeof state.actualCountry === "string" && state.actualCountry !== ""
+          ? state.actualCountry
+          : null,
+      partnerCountry:
+        typeof state.partnerCountry === "string" && state.partnerCountry !== ""
+          ? state.partnerCountry
+          : null,
+    };
   }
 
   return state;
 }
-
-export async function stopMatching(userId: string) {
-  return redis.eval(
-    STOP_SCRIPT,
-    [`${STATE_PREFIX}${userId}`],
-    [userId, Date.now()],
-  );
-}
-
-
-
-
